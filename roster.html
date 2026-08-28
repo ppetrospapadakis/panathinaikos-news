@@ -662,14 +662,12 @@
                 const num = p.num || p.number || p[4] || '';
                 const pos = p.pos || p.position || p[5] || p.initials || '';
                 const initials = p.initials || (name ? name.substring(0, 3).toUpperCase() : 'PAO');
-                const detail = p.detail || pos;
 
                 return `
                 <div onclick="openPlayerInfoModal(window.squadListStorage['${containerId}'][${idx}], '${sport}')" class="card-hover flex items-center gap-3 p-2.5 bg-surface-container rounded-xl border border-outline-variant/20 cursor-pointer hover:border-primary/50 transition-all">
                     <div class="w-9 h-9 rounded-full bg-primary/10 border border-primary/30 flex items-center justify-center font-bold text-primary shrink-0 text-xs">${num || initials}</div>
                     <div class="flex-1 min-w-0">
                         <p class="font-semibold text-sm leading-tight text-on-surface truncate">${name}</p>
-                        <p class="text-xs text-on-surface-variant mt-0.5 truncate">${detail}</p>
                     </div>
                     <span class="px-2 py-0.5 bg-surface-container-high rounded-full text-[10px] font-medium text-on-surface-variant uppercase shrink-0">${pos}</span>
                 </div>`;
