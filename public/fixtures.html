@@ -1,4 +1,4 @@
-<!-- VercelBuild: 1787905498986 -->
+<!-- VercelBuild: 1789569619711 -->
 <!DOCTYPE html>
 <html class="dark" lang="el">
 <head>
@@ -423,34 +423,57 @@
             </div>`;
         }
 
+        // Helper: Sport Icon Mapping matching Navigation / Menu Bar
+        function getSportIconHtml(m) {
+            if (!m) return '';
+            const cat = (m.category || '').toLowerCase();
+            const sport = (m.sport_name || '').toLowerCase();
+            const comp = (m.competition || '').toLowerCase();
+
+            if (cat === 'football' || cat.includes('ποδοσφ') || sport.includes('ποδοσφ') || comp.includes('superleague') || comp.includes('super league') || comp.includes('conference') || comp.includes('champions')) {
+                return `<span class="bw-emoji text-[9px] sm:text-[10px] leading-none shrink-0" title="Ποδόσφαιρο">⚽</span>`;
+            }
+            if (cat === 'basketball' || cat.includes('μπασκετ') || cat.includes('basket') || sport.includes('μπασκετ') || comp.includes('euroleague') || comp.includes('basketleague') || comp.includes('basket league')) {
+                return `<span class="text-[9px] sm:text-[10px] leading-none shrink-0" title="Μπάσκετ">🏀</span>`;
+            }
+            if (sport.includes('βολεϊ') || sport.includes('βολει') || comp.includes('volley')) {
+                return `<span class="text-[9px] sm:text-[10px] leading-none shrink-0" title="Βόλεϊ">🏐</span>`;
+            }
+            if (sport.includes('πολο') || comp.includes('polo')) {
+                return `<span class="text-[9px] sm:text-[10px] leading-none shrink-0" title="Πόλο">🤽</span>`;
+            }
+            return `<span class="text-[9px] sm:text-[10px] leading-none shrink-0" title="Ερασιτέχνης">🤾</span>`;
+        }
+
         // Helper: Competition Logo / Badge Mapping
-        function getCompetitionLogoHtml(comp) {
+        function getCompetitionLogoHtml(comp, m) {
             if (!comp) return '';
             const c = comp.toLowerCase().trim();
-            const badgeClass = "inline-flex items-center px-1 sm:px-2 py-0.5 rounded text-[8.5px] sm:text-[10px] font-bold uppercase tracking-normal sm:tracking-wider border";
+            const sportIcon = getSportIconHtml(m);
+            const badgeClass = "inline-flex items-center gap-1 px-1 sm:px-2 py-0.5 rounded text-[8.5px] sm:text-[10px] font-bold uppercase tracking-normal sm:tracking-wider border";
 
             if (c.includes('superleague') || c.includes('super league')) {
-                return `<span class="${badgeClass} bg-blue-900/40 text-blue-400 border-blue-500/30">Super League</span>`;
+                return `<span class="${badgeClass} bg-blue-900/40 text-blue-400 border-blue-500/30">${sportIcon}<span>Super League</span></span>`;
             }
             if (c.includes('euroleague')) {
-                return `<span class="${badgeClass} bg-orange-900/40 text-orange-400 border-orange-500/30">Euroleague</span>`;
+                return `<span class="${badgeClass} bg-orange-900/40 text-orange-400 border-orange-500/30">${sportIcon}<span>Euroleague</span></span>`;
             }
             if (c.includes('basket') || c.includes('basketleague')) {
-                return `<span class="${badgeClass} bg-emerald-900/40 text-emerald-400 border-emerald-500/30">Basket League</span>`;
+                return `<span class="${badgeClass} bg-emerald-900/40 text-emerald-400 border-emerald-500/30">${sportIcon}<span>Basket League</span></span>`;
             }
             if (c.includes('cup') || c.includes('κύπελλο') || c.includes('kypello')) {
-                return `<span class="${badgeClass} bg-purple-900/40 text-purple-400 border-purple-500/30">Κύπελλο</span>`;
+                return `<span class="${badgeClass} bg-purple-900/40 text-purple-400 border-purple-500/30">${sportIcon}<span>Κύπελλο</span></span>`;
             }
             if (c.includes('conference')) {
-                return `<span class="${badgeClass} bg-teal-900/40 text-teal-400 border-teal-500/30">Conference</span>`;
+                return `<span class="${badgeClass} bg-teal-900/40 text-teal-400 border-teal-500/30">${sportIcon}<span>Conference</span></span>`;
             }
             if (c.includes('champions')) {
-                return `<span class="${badgeClass} bg-indigo-900/40 text-indigo-400 border-indigo-500/30">Champions League</span>`;
+                return `<span class="${badgeClass} bg-indigo-900/40 text-indigo-400 border-indigo-500/30">${sportIcon}<span>Champions League</span></span>`;
             }
             if (c.includes('volley')) {
-                return `<span class="${badgeClass} bg-cyan-900/40 text-cyan-400 border-cyan-500/30">Volley League</span>`;
+                return `<span class="${badgeClass} bg-cyan-900/40 text-cyan-400 border-cyan-500/30">${sportIcon}<span>Volley League</span></span>`;
             }
-            return `<span class="${badgeClass} bg-surface-container-high text-on-surface-variant border-outline-variant/30">${comp}</span>`;
+            return `<span class="${badgeClass} bg-surface-container-high text-on-surface-variant border-outline-variant/30">${sportIcon}<span>${comp}</span></span>`;
         }
 
         function escapeHtml(unsafe) {
@@ -479,7 +502,7 @@
         let showAllNewerMatches = false;
 
         function renderSingleMatchRow(m) {
-            const compBadge = getCompetitionLogoHtml(m.competition);
+            const compBadge = getCompetitionLogoHtml(m.competition, m);
             const formattedDate = formatMatchDate(m.match_date);
             const homeScoreDisplay = m.home_score !== null && m.home_score !== undefined ? m.home_score : '-';
             const awayScoreDisplay = m.away_score !== null && m.away_score !== undefined ? m.away_score : '-';
@@ -496,9 +519,9 @@
                 ${isCurrent ? '<div class="absolute -left-1 top-1/2 -translate-y-1/2 w-2 h-8 bg-primary rounded-r-full"></div>' : ''}
                 
                 <!-- Left: Date & Competition Badge -->
-                <div class="flex flex-col gap-0.5 min-w-[65px] sm:min-w-[110px] shrink-0">
+                <div class="flex flex-col gap-0.5 min-w-[70px] sm:min-w-[115px] shrink-0">
                     <span class="font-label text-[10px] sm:text-xs font-semibold ${isCurrent ? 'text-primary' : 'text-on-surface-variant'}">${formattedDate}</span>
-                    <div>${compBadge}</div>
+                    <div class="flex items-center">${compBadge}</div>
                 </div>
 
                 <!-- Middle: Teams -->
