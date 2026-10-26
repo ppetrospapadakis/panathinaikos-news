@@ -1,4 +1,4 @@
-<!-- VercelBuild: 1789569619711 -->
+<!-- VercelBuild: 1793024879373 -->
 <!DOCTYPE html>
 <html class="dark" lang="el">
 <head>
@@ -224,7 +224,7 @@
 
                 <!-- ② SINGLE PRIMARY HERO IMAGE -->
                 <div id="article-image-box" class="relative w-full aspect-video rounded-none md:rounded-2xl overflow-hidden bg-surface-container-low border-y border-x-0 md:border-x md:border-y border-outline-variant/20 shadow-xl hidden">
-                    <img id="article-image" referrerpolicy="no-referrer" class="w-full h-full object-contain bg-black/20" src="" alt="Article image" loading="eager" fetchpriority="high" decoding="async" onerror="this.src='https://lh3.googleusercontent.com/aida-public/AB6AXuDMSNHvf5YF-W7L97CbaiKx5VJRD4gV0Hg4hF4QJSCrqJ8NRDKT2mlrcYM9-HeVPSFN1hVnIoxPXYMDPNA9MZrNmRakqPmQAux7v_bA3iFoShF9g6EU7kcRpDcXeidSSrY8OeI2ssBxitBmYyfDNjYXif_X0l2yHU-wLeYDUPFLq1a6yRhBP2W0ll-ZwL7GM0DTq3159q6_uDSqdy-hT99NVqtdu3pW82SXsf1d7ZLUfysmIvfYNJqOX2X9n5IZpEH51_snSOxd1CY'"/>
+                    <img id="article-image" referrerpolicy="no-referrer" class="w-full h-full object-contain bg-black/20" src="" alt="Article image" loading="eager" fetchpriority="high" decoding="async" onerror="if(!this.dataset.fallback && this.dataset.rawSrc && this.src !== this.dataset.rawSrc){this.dataset.fallback='1';this.src=this.dataset.rawSrc;}else{this.onerror=null;this.src='https://lh3.googleusercontent.com/aida-public/AB6AXuDMSNHvf5YF-W7L97CbaiKx5VJRD4gV0Hg4hF4QJSCrqJ8NRDKT2mlrcYM9-HeVPSFN1hVnIoxPXYMDPNA9MZrNmRakqPmQAux7v_bA3iFoShF9g6EU7kcRpDcXeidSSrY8OeI2ssBxitBmYyfDNjYXif_X0l2yHU-wLeYDUPFLq1a6yRhBP2W0ll-ZwL7GM0DTq3159q6_uDSqdy-hT99NVqtdu3pW82SXsf1d7ZLUfysmIvfYNJqOX2X9n5IZpEH51_snSOxd1CY';}"/>
                 </div>
 
                 <!-- ③ F5 QUICK-TAKES BOX — directly below image -->
@@ -513,14 +513,20 @@
 
             // ② Hero Image
             const DEFAULT_STADIUM_IMG = 'https://lh3.googleusercontent.com/aida-public/AB6AXuDMSNHvf5YF-W7L97CbaiKx5VJRD4gV0Hg4hF4QJSCrqJ8NRDKT2mlrcYM9-HeVPSFN1hVnIoxPXYMDPNA9MZrNmRakqPmQAux7v_bA3iFoShF9g6EU7kcRpDcXeidSSrY8OeI2ssBxitBmYyfDNjYXif_X0l2yHU-wLeYDUPFLq1a6yRhBP2W0ll-ZwL7GM0DTq3159q6_uDSqdy-hT99NVqtdu3pW82SXsf1d7ZLUfysmIvfYNJqOX2X9n5IZpEH51_snSOxd1CY';
-            let imageUrl = article.image_url || DEFAULT_STADIUM_IMG;
-            if (article.image_url && !imageUrl.startsWith('/') && !imageUrl.includes('localhost') && !imageUrl.includes('panathinaikosnews.gr')) {
+            let rawImageUrl = article.image_url || DEFAULT_STADIUM_IMG;
+            let imageUrl = rawImageUrl;
+            const isGazzetta = (rawImageUrl || '').toLowerCase().includes('gazzetta.gr');
+            if (article.image_url && !imageUrl.startsWith('/') && !imageUrl.includes('localhost') && !imageUrl.includes('panathinaikosnews.gr') && !imageUrl.includes('wsrv.nl') && !isGazzetta) {
                 imageUrl = `https://wsrv.nl/?url=${encodeURIComponent(imageUrl)}&w=800&output=webp&q=80`;
             }
 
             if (article.image_url) {
-                document.getElementById('article-image').src = imageUrl;
-                document.getElementById('article-image').alt = article.title;
+                const imgEl = document.getElementById('article-image');
+                if (imgEl) {
+                    imgEl.dataset.rawSrc = rawImageUrl;
+                    imgEl.src = imageUrl;
+                    imgEl.alt = article.title;
+                }
                 document.getElementById('article-image-box').classList.remove('hidden');
             }
 
@@ -839,7 +845,7 @@
                     const imageFit = isOwn ? 'object-contain bg-surface-container/50' : 'object-cover';
                     return `<a class="group cursor-pointer flex gap-3 items-start bg-surface-container/30 p-4 rounded-xl hover:bg-surface-container/70 transition-all card-hover border border-outline-variant/10 text-left" href="${url}">
                         <div class="${imgBoxClass} flex-shrink-0 rounded-lg overflow-hidden">
-                            <img referrerpolicy="no-referrer" class="w-full h-full ${imageFit} group-hover:scale-110 transition-transform duration-500" src="${a.image_url||DEFAULT_IMG}" alt="${a.title}" loading="lazy" onerror="this.src='${DEFAULT_IMG}'"/>
+                            <img referrerpolicy="no-referrer" class="w-full h-full ${imageFit} group-hover:scale-110 transition-transform duration-500" src="${a.image_url||DEFAULT_IMG}" data-raw-src="${a.image_url||''}" alt="${a.title}" loading="lazy" onerror="if(!this.dataset.fallback && this.dataset.rawSrc && this.src !== this.dataset.rawSrc){this.dataset.fallback='1';this.src=this.dataset.rawSrc;}else{this.onerror=null;this.src='${DEFAULT_IMG}';}"/>
                         </div>
                         <div class="flex-1 min-w-0">
                             <span class="font-label text-label text-primary uppercase text-xs tracking-wider flex flex-wrap items-center gap-y-1">${formatExactDate(a.created_at)} ${officialBadge} <span id="comments-badge-${a.id}" class="ml-2 inline-flex items-center text-on-surface-variant/70 gap-0.5 text-[11px] font-bold"></span></span>
@@ -859,7 +865,7 @@
                     const imageFit = isOwn ? 'object-contain bg-surface-container/50' : 'object-cover';
                     return `<a class="group cursor-pointer rounded-xl border flex flex-col overflow-hidden card-hover ${border} h-full" href="${url}">
                         <div class="relative w-full shrink-0 overflow-hidden" style="padding-top: 56.25%;">
-                            <img referrerpolicy="no-referrer" class="absolute inset-0 w-full h-full ${imageFit} group-hover:scale-105 transition-transform duration-500" src="${a.image_url||DEFAULT_IMG}" alt="${a.title}" loading="lazy" onerror="this.src='${DEFAULT_IMG}'"/>
+                            <img referrerpolicy="no-referrer" class="absolute inset-0 w-full h-full ${imageFit} group-hover:scale-105 transition-transform duration-500" src="${a.image_url||DEFAULT_IMG}" data-raw-src="${a.image_url||''}" alt="${a.title}" loading="lazy" onerror="if(!this.dataset.fallback && this.dataset.rawSrc && this.src !== this.dataset.rawSrc){this.dataset.fallback='1';this.src=this.dataset.rawSrc;}else{this.onerror=null;this.src='${DEFAULT_IMG}';}"/>
                         </div>
                         <div class="p-6 flex flex-col flex-1 bg-surface-container">
                             <span class="font-label text-label text-primary uppercase mb-2 flex flex-wrap items-center gap-y-1">${formatExactDate(a.created_at)} ${officialBadge}</span>

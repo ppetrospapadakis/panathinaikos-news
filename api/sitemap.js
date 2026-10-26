@@ -105,6 +105,12 @@ function proxyImageUrl(rawUrl) {
         if (u.hostname.includes('wsrv.nl')) return url;
         if (u.hostname.includes('googleusercontent.com') || u.hostname.includes('googleapis.com')) return url;
 
+        // Gazzetta blocks third-party image proxies with 403 Forbidden — return direct original URL
+        const host = u.hostname.toLowerCase();
+        if (host === 'gazzetta.gr' || host.endsWith('.gazzetta.gr')) {
+            return u.href;
+        }
+
         return `https://wsrv.nl/?url=${encodeURIComponent(u.href)}&w=1200&h=628&fit=cover&output=webp&q=82`;
     } catch (_) {
         return DEFAULT_IMG;

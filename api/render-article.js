@@ -246,6 +246,7 @@ module.exports = async (req, res) => {
         const DEFAULT_IMG = 'https://lh3.googleusercontent.com/aida-public/AB6AXuDMSNHvf5YF-W7L97CbaiKx5VJRD4gV0Hg4hF4QJSCrqJ8NRDKT2mlrcYM9-HeVPSFN1hVnIoxPXYMDPNA9MZrNmRakqPmQAux7v_bA3iFoShF9g6EU7kcRpDcXeidSSrY8OeI2ssBxitBmYyfDNjYXif_X0l2yHU-wLeYDUPFLq1a6yRhBP2W0ll-ZwL7GM0DTq3159q6_uDSqdy-hT99NVqtdu3pW82SXsf1d7ZLUfysmIvfYNJqOX2X9n5IZpEH51_snSOxd1CY';
         
         let imageUrl = article.image_url || DEFAULT_IMG;
+        let rawImageUrl = imageUrl;
         if (imageUrl && !imageUrl.includes('logo.png') && !imageUrl.includes('favicon')) {
             try {
                 if (imageUrl.startsWith('//')) imageUrl = 'https:' + imageUrl;
@@ -255,6 +256,7 @@ module.exports = async (req, res) => {
                 } else {
                     u = new URL(imageUrl);
                 }
+                rawImageUrl = u.href;
                 const filename = u.pathname.substring(u.pathname.lastIndexOf('/') + 1).toLowerCase();
                 const pathLower = u.pathname.toLowerCase();
                 const filenameBrandingIndicators = [
@@ -265,11 +267,17 @@ module.exports = async (req, res) => {
                 const pathBrandingPaths = ['/logos/', '/logo/', '/brand/', '/branding/', '/default_images/', '/default-images/', '/assets/images/', '/site-assets/'];
                 const isInternalLogo = filenameBrandingIndicators.some(ind => filename.includes(ind)) || pathBrandingPaths.some(p => ('/' + pathLower + '/').includes(p));
                 
+                const host = u.hostname.toLowerCase();
+                const bypassProxy = host === 'gazzetta.gr' || host.endsWith('.gazzetta.gr') || u.hostname.includes('wsrv.nl');
+
                 if (isInternalLogo) {
                     imageUrl = DEFAULT_IMG;
-                } else if (!u.hostname.includes('wsrv.nl')) {
+                    rawImageUrl = DEFAULT_IMG;
+                } else if (!bypassProxy) {
                     // Proxy & optimize all images (external and custom uploads) to WebP format for fast mobile loads
                     imageUrl = `https://wsrv.nl/?url=${encodeURIComponent(u.href)}&w=1200&output=webp&q=82`;
+                } else {
+                    imageUrl = u.href;
                 }
             } catch (_) {}
         }
@@ -520,7 +528,7 @@ module.exports = async (req, res) => {
             );
             html = html.replace(
                 /id="article-image"([^>]*)src=""/g,
-                `id="article-image"$1src="${imageUrl}"`
+                `id="article-image"$1src="${imageUrl}" data-raw-src="${escapeHtml(rawImageUrl)}"`
             );
         }
 

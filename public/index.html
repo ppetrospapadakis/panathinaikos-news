@@ -1,4 +1,4 @@
-<!-- VercelBuild: 1789569619711 -->
+<!-- VercelBuild: 1793024879373 -->
 <!DOCTYPE html>
 <html class="dark icons-loaded" lang="el">
 <head>
@@ -454,10 +454,14 @@
                     a.image_url = DEFAULT_IMG;
                     a.raw_image_url = DEFAULT_IMG;
                 } else {
-                    a.raw_image_url = imageUrl;
-                    if (!isInternal && !u.hostname.includes('wsrv.nl')) {
+                    a.raw_image_url = u.href;
+                    const host = u.hostname.toLowerCase();
+                    const bypassProxy = host === 'gazzetta.gr' || host.endsWith('.gazzetta.gr') || u.hostname.includes('wsrv.nl');
+                    if (!isInternal && !bypassProxy) {
                         // Proxy external image to reduce network payload & serve optimized WebP (w=600 for sharp grid cards)
                         a.image_url = `https://wsrv.nl/?url=${encodeURIComponent(imageUrl)}&w=600&output=webp&q=80`;
+                    } else {
+                        a.image_url = u.href;
                     }
                 }
             } catch(_) {
@@ -600,7 +604,7 @@
             const pinPrefix = isPinned ? '📌 ' : '';
             return `<a class="relative group cursor-pointer flex gap-3 items-start p-4 rounded-xl hover:bg-surface-container/70 transition-all card-hover border ${borderClass} text-left min-h-[110px]" href="${url}" data-article-id="${a.id}">${pinButtonHtml(a.id, a.pinned_at)}
                 <div class="${imgBoxClass} flex-shrink-0 rounded-lg overflow-hidden">
-                    <img referrerpolicy="no-referrer" class="w-full h-full ${imageFit} group-hover:scale-110 transition-transform duration-500" src="${a.image_url||DEFAULT_IMG}" alt="${a.title}" loading="lazy" onerror="this.src='${DEFAULT_IMG}'"/>
+                    <img referrerpolicy="no-referrer" class="w-full h-full ${imageFit} group-hover:scale-110 transition-transform duration-500" src="${a.image_url||DEFAULT_IMG}" data-raw-src="${a.raw_image_url||a.image_url||''}" alt="${a.title}" loading="lazy" onerror="if(!this.dataset.fallback && this.dataset.rawSrc && this.src !== this.dataset.rawSrc){this.dataset.fallback='1';this.src=this.dataset.rawSrc;}else{this.onerror=null;this.src='${DEFAULT_IMG}';}"/>
                 </div>
                 <div class="flex-1 min-w-0">
                     <span class="font-label text-label text-primary uppercase text-xs tracking-wider flex flex-wrap items-center gap-y-1">${formatExactDate(a.created_at)} ${badge} ${officialBadge} <span id="comments-badge-${a.id}" class="ml-2 inline-flex items-center text-on-surface-variant/70 gap-0.5 text-[11px] font-bold"></span></span>
@@ -630,7 +634,7 @@
             }
             return `<a class="group cursor-pointer rounded-xl border flex flex-col overflow-hidden card-hover ${border}" href="${url}" data-article-id="${a.id}">
                 <div class="relative w-full shrink-0 overflow-hidden" style="padding-top: 56.25%;">
-                    <img referrerpolicy="no-referrer" class="absolute inset-0 w-full h-full ${imageFit} group-hover:scale-105 transition-transform duration-500" src="${a.image_url||DEFAULT_IMG}" alt="${a.title}" loading="lazy" onerror="this.src='${DEFAULT_IMG}'"/>
+                    <img referrerpolicy="no-referrer" class="absolute inset-0 w-full h-full ${imageFit} group-hover:scale-105 transition-transform duration-500" src="${a.image_url||DEFAULT_IMG}" data-raw-src="${a.raw_image_url||a.image_url||''}" alt="${a.title}" loading="lazy" onerror="if(!this.dataset.fallback && this.dataset.rawSrc && this.src !== this.dataset.rawSrc){this.dataset.fallback='1';this.src=this.dataset.rawSrc;}else{this.onerror=null;this.src='${DEFAULT_IMG}';}"/>
                 </div>
                 <div class="p-5 flex flex-col flex-1">
                     <span class="font-label text-label text-primary uppercase mb-1 flex flex-wrap items-center gap-y-1">${formatExactDate(a.created_at)} ${badge} ${officialBadge} <span id="comments-badge-${a.id}" class="ml-2 inline-flex items-center text-on-surface-variant/70 gap-0.5 text-[11px] font-bold"></span></span>
@@ -672,7 +676,8 @@
             }
 
             let heroImageUrl = a.raw_image_url || a.image_url || DEFAULT_IMG;
-            if (heroImageUrl && !heroImageUrl.includes('logo.png') && !heroImageUrl.includes('favicon') && !heroImageUrl.startsWith('/') && !heroImageUrl.includes('localhost') && !heroImageUrl.includes('panathinaikosnews.gr') && !heroImageUrl.includes('wsrv.nl')) {
+            const isGazzettaHero = (heroImageUrl || '').toLowerCase().includes('gazzetta.gr');
+            if (heroImageUrl && !heroImageUrl.includes('logo.png') && !heroImageUrl.includes('favicon') && !heroImageUrl.startsWith('/') && !heroImageUrl.includes('localhost') && !heroImageUrl.includes('panathinaikosnews.gr') && !heroImageUrl.includes('wsrv.nl') && !isGazzettaHero) {
                 heroImageUrl = `https://wsrv.nl/?url=${encodeURIComponent(heroImageUrl)}&w=1200&output=webp&q=82`;
             }
 
@@ -688,7 +693,7 @@
             heroEl.innerHTML = `<a class="relative group cursor-pointer bg-surface-container rounded-none md:rounded-xl border-y border-x-0 md:border-x border-outline-variant/20 flex flex-col overflow-hidden card-hover" href="${url}" data-article-id="${a.id}">
                 ${pinButtonHtml(a.id, a.pinned_at)}
                 <div class="relative w-full shrink-0 overflow-hidden" style="padding-top: 56.25%;">
-                    <img referrerpolicy="no-referrer" fetchpriority="high" loading="eager" class="absolute inset-0 w-full h-full ${imageFit} transition-transform duration-700 group-hover:scale-105" src="${heroImageUrl}" alt="${a.title}" onerror="this.src='${DEFAULT_IMG}'"/>
+                    <img referrerpolicy="no-referrer" fetchpriority="high" loading="eager" class="absolute inset-0 w-full h-full ${imageFit} transition-transform duration-700 group-hover:scale-105" src="${heroImageUrl}" data-raw-src="${a.raw_image_url||a.image_url||''}" alt="${a.title}" onerror="if(!this.dataset.fallback && this.dataset.rawSrc && this.src !== this.dataset.rawSrc){this.dataset.fallback='1';this.src=this.dataset.rawSrc;}else{this.onerror=null;this.src='${DEFAULT_IMG}';}"/>
                     ${latestBadge}
                 </div>
                 <div class="p-6 flex flex-col flex-1">
@@ -958,7 +963,7 @@
                 return `<div class="snap-start flex-shrink-0 w-[290px] md:w-[360px]">
                     <a class="group cursor-pointer rounded-xl border border-primary/30 bg-primary/5 flex flex-col overflow-hidden card-hover h-full" href="${url}" data-article-id="${a.id}">
                         <div class="relative w-full shrink-0 overflow-hidden" style="padding-top: 56.25%;">
-                            <img referrerpolicy="no-referrer" class="absolute inset-0 w-full h-full object-contain bg-surface-container/50 group-hover:scale-105 transition-transform duration-500" src="${a.image_url||DEFAULT_IMG}" alt="${a.title}" loading="lazy" onerror="this.src='${DEFAULT_IMG}'"/>
+                            <img referrerpolicy="no-referrer" class="absolute inset-0 w-full h-full object-contain bg-surface-container/50 group-hover:scale-105 transition-transform duration-500" src="${a.image_url||DEFAULT_IMG}" data-raw-src="${a.raw_image_url||a.image_url||''}" alt="${a.title}" loading="lazy" onerror="if(!this.dataset.fallback && this.dataset.rawSrc && this.src !== this.dataset.rawSrc){this.dataset.fallback='1';this.src=this.dataset.rawSrc;}else{this.onerror=null;this.src='${DEFAULT_IMG}';}"/>
                         </div>
                         <div class="p-5 flex flex-col flex-1">
                             <span class="font-label text-label text-primary uppercase mb-1 flex items-center flex-wrap gap-y-1">${formatExactDate(a.created_at)} <span id="comments-badge-${a.id}" class="ml-2 inline-flex items-center text-on-surface-variant/70 gap-0.5 text-[11px] font-bold"></span></span>

@@ -800,8 +800,9 @@ function getCategoryCleanName(category) {
 // ─── Cache Warmup (Pre-warming CDN & Image Proxy) ──────────────────────────
 function warmUpArticleCache(imageUrl, articleTitle, articleId, category) {
     try {
-        // 1. Warm up wsrv.nl WebP Image Proxy CDN
-        if (imageUrl && imageUrl.startsWith('http') && !imageUrl.includes('wsrv.nl') && !imageUrl.includes('logo.png') && !imageUrl.includes('favicon')) {
+        // 1. Warm up wsrv.nl WebP Image Proxy CDN (skip gazzetta.gr as it blocks wsrv.nl with 403)
+        const isGazzetta = (imageUrl || '').toLowerCase().includes('gazzetta.gr');
+        if (imageUrl && imageUrl.startsWith('http') && !isGazzetta && !imageUrl.includes('wsrv.nl') && !imageUrl.includes('logo.png') && !imageUrl.includes('favicon')) {
             const wsrvUrl = `https://wsrv.nl/?url=${encodeURIComponent(imageUrl)}&w=1200&output=webp&q=82`;
             console.log(`  [CACHE WARMUP] Pre-warming WebP image proxy for: ${imageUrl.substring(0, 60)}...`);
             httpGetWithRetry(wsrvUrl, {}, 1, false, 8000).catch(() => {});

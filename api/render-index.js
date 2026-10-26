@@ -244,10 +244,15 @@ module.exports = async (req, res) => {
             ];
             const pathBrandingPaths = ['/logos/', '/logo/', '/brand/', '/branding/', '/default_images/', '/default-images/', '/assets/images/', '/site-assets/'];
             const isInternalLogo = filenameBrandingIndicators.some(ind => filename.includes(ind)) || pathBrandingPaths.some(p => ('/' + pathLower + '/').includes(p));
+            const host = u.hostname.toLowerCase();
+            const bypassProxy = host === 'gazzetta.gr' || host.endsWith('.gazzetta.gr') || u.hostname.includes('wsrv.nl');
+
             if (isInternalLogo) {
                 imageUrl = DEFAULT_IMG;
-            } else if (!u.hostname.includes('wsrv.nl') && !imageUrl.includes('logo.png') && !imageUrl.includes('favicon')) {
+            } else if (!bypassProxy && !imageUrl.includes('logo.png') && !imageUrl.includes('favicon')) {
                 imageUrl = `https://wsrv.nl/?url=${encodeURIComponent(u.href)}&w=1200&output=webp&q=82`;
+            } else {
+                imageUrl = u.href;
             }
         } catch (e) {}
 
