@@ -618,8 +618,13 @@
                 const linksHtml = urls.map(url => {
                     let name = 'Portal';
                     let color = '#84d999';
+                    let relAttr = 'rel="nofollow noopener noreferrer"';
+                    let actionText = 'Διαβάστε σχετικό άρθρο στο';
+
                     try {
-                        const host = new URL(url).hostname.replace('www.','').split('.')[0].toLowerCase();
+                        const u = new URL(url);
+                        const fullHost = u.hostname.toLowerCase();
+                        const host = fullHost.replace('www.','').split('.')[0].toLowerCase();
                         const portals = {
                             'sdna': { name: 'SDNA', color: '#ff6600' },
                             'gazzetta': { name: 'Gazzetta.gr', color: '#0099ff' },
@@ -630,7 +635,14 @@
                             'onsports': { name: 'OnSports.gr', color: '#007a33' },
                             'pao': { name: 'PAO.GR', color: '#007a33' },
                             'paobc': { name: 'PAOBC.GR', color: '#007a33' },
-                            'pao1908': { name: 'PAO1908.COM', color: '#007a33' }
+                            'pao1908': { name: 'PAO1908.COM', color: '#007a33' },
+                            'slgr': { name: 'Super League', color: '#0055aa' },
+                            'superleaguegreece': { name: 'Super League', color: '#0055aa' },
+                            'esake': { name: 'ΕΣΑΚΕ', color: '#f39c12' },
+                            'euroleague': { name: 'EuroLeague', color: '#ff6600' },
+                            'euroleaguebasketball': { name: 'EuroLeague', color: '#ff6600' },
+                            'uefa': { name: 'UEFA', color: '#001489' },
+                            'epo': { name: 'ΕΠΟ', color: '#003399' }
                         };
                         if(portals[host]) {
                             name = portals[host].name;
@@ -638,13 +650,24 @@
                         } else {
                             name = host.toUpperCase();
                         }
+
+                        const isPaoOfficial = fullHost.includes('pao.gr') || fullHost.includes('paobc.gr') || fullHost.includes('pao1908.com');
+                        const isCompetitionOfficial = fullHost.includes('slgr.gr') || fullHost.includes('superleaguegreece.net') || fullHost.includes('esake.gr') || fullHost.includes('euroleague') || fullHost.includes('uefa.com') || fullHost.includes('epo.gr');
+
+                        if (isPaoOfficial) {
+                            relAttr = 'rel="noopener noreferrer"';
+                            actionText = 'Επίσημη ανακοίνωση Παναθηναϊκού στο';
+                        } else if (isCompetitionOfficial) {
+                            relAttr = 'rel="noopener noreferrer"';
+                            actionText = 'Επίσημη ανακοίνωση διοργάνωσης στο';
+                        }
                     } catch(e) {}
                     
                     return `
-                        <a href="${url}" target="_blank" rel="nofollow noopener noreferrer" 
+                        <a href="${url}" target="_blank" ${relAttr} 
                            class="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-surface-container hover:bg-surface-container-high border border-outline-variant/30 transition-all text-sm font-medium text-on-surface">
                             <svg class="w-4 h-4 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"></path></svg>
-                            <span>Διαβάστε σχετικό άρθρο στο <span style="color: ${color}" class="font-bold">${name}</span></span>
+                            <span>${actionText} <span style="color: ${color}" class="font-bold">${name}</span></span>
                         </a>`;
                 }).join('');
                 sourceContainer.className = "border-t border-outline-variant/30 pt-10 flex flex-wrap justify-center gap-4";
