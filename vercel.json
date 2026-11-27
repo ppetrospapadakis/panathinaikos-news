@@ -36,6 +36,16 @@
   ],
   "redirects": [
     {
+      "source": "/index.html",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/erasitechnis",
+      "destination": "/erasitexnis",
+      "permanent": true
+    },
+    {
       "source": "/matches.html",
       "destination": "/",
       "permanent": true
@@ -88,7 +98,7 @@
     },
     {
       "source": "/news-sitemap.xml",
-      "destination": "/api/sitemap"
+      "destination": "/api/sitemap?type=news"
     },
     {
       "source": "/sitemap.xml",
@@ -104,10 +114,6 @@
     },
     {
       "source": "/erasitexnis",
-      "destination": "/api/render-index?category=erasitexnis"
-    },
-    {
-      "source": "/erasitechnis",
       "destination": "/api/render-index?category=erasitexnis"
     },
     {

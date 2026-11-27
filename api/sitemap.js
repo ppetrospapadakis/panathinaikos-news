@@ -67,10 +67,10 @@ function slugify(text) {
 
 function getCategoryCleanName(category) {
     const cat = (category || '').toLowerCase();
-    if (cat.includes('ποδόσφαιρο') || cat.includes('football')) return 'podosfairo';
-    if (cat.includes('μπάσκετ') || cat.includes('basketball')) return 'basket';
-    if (cat.includes('ερασιτέχνης') || cat.includes('amateur')) return 'erasitexnis';
-    if (cat.includes('άποψη') || cat.includes('opinion')) return 'apopsi';
+    if (cat.includes('ποδόσφαιρο') || cat.includes('football') || cat === 'podosfairo') return 'podosfairo';
+    if (cat.includes('μπάσκετ') || cat.includes('basketball') || cat.includes('basket')) return 'basket';
+    if (cat.includes('ερασιτέχνης') || cat.includes('amateur') || cat.includes('erasitexnis') || cat.includes('erasitechnis')) return 'erasitexnis';
+    if (cat.includes('άποψη') || cat.includes('opinion') || cat.includes('apopsi')) return 'apopsi';
     return 'pao';
 }
 
@@ -126,7 +126,7 @@ module.exports = async (req, res) => {
     const PUBLICATION_LANGUAGE = 'el';
     const reqUrl = req.url || '';
     const matchedPath = req.headers['x-matched-path'] || '';
-    const isNewsSitemap = reqUrl.includes('news') || matchedPath.includes('news') || (req.query && (req.query.news || req.query.type === 'news'));
+    const isNewsSitemap = reqUrl.includes('news') || matchedPath.includes('news') || (req.query && (req.query.news !== undefined || req.query.type === 'news'));
 
     try {
         if (isNewsSitemap) {
@@ -182,16 +182,26 @@ module.exports = async (req, res) => {
             return res.status(200).send(xml);
         }
 
-        // Standard Sitemap
-        const { data: articles, error } = await supabase
-            .from('articles')
-            .select('id, title, category, created_at, image_url')
-            .not('category', 'eq', 'SystemRoster')
-            .not('category', 'eq', 'SYSTEMROSTER')
-            .order('created_at', { ascending: false })
-            .limit(2000);
+        // Standard Sitemap: fetch 2 batches in parallel to get up to 2000 articles
+        const [batch1, batch2] = await Promise.all([
+            supabase
+                .from('articles')
+                .select('id, title, category, created_at, image_url')
+                .not('category', 'eq', 'SystemRoster')
+                .not('category', 'eq', 'SYSTEMROSTER')
+                .order('created_at', { ascending: false })
+                .range(0, 999),
+            supabase
+                .from('articles')
+                .select('id, title, category, created_at, image_url')
+                .not('category', 'eq', 'SystemRoster')
+                .not('category', 'eq', 'SYSTEMROSTER')
+                .order('created_at', { ascending: false })
+                .range(1000, 1999)
+        ]);
 
-        if (error) throw error;
+        if (batch1.error) throw batch1.error;
+        const articles = [...(batch1.data || []), ...(batch2.data || [])];
 
         const staticRoutes = [
             '',
@@ -200,8 +210,10 @@ module.exports = async (req, res) => {
             '/erasitexnis',
             '/apopsi',
             '/fixtures',
-            '/schedule',
-            '/roster.html'
+            '/roster.html',
+            '/contact',
+            '/privacy-policy',
+            '/terms-of-service'
         ];
 
         let xml = `<?xml version="1.0" encoding="UTF-8"?>\n`;

@@ -90,10 +90,10 @@ function slugify(text) {
 
 function getCategoryCleanName(category) {
     const cat = (category || '').toLowerCase();
-    if (cat.includes('ποδόσφαιρο') || cat.includes('football')) return 'podosfairo';
-    if (cat.includes('μπάσκετ') || cat.includes('basketball')) return 'basket';
-    if (cat.includes('ερασιτέχνης') || cat.includes('amateur')) return 'erasitexnis';
-    if (cat.includes('άποψη') || cat.includes('opinion')) return 'apopsi';
+    if (cat.includes('ποδόσφαιρο') || cat.includes('football') || cat === 'podosfairo') return 'podosfairo';
+    if (cat.includes('μπάσκετ') || cat.includes('basketball') || cat.includes('basket')) return 'basket';
+    if (cat.includes('ερασιτέχνης') || cat.includes('amateur') || cat.includes('erasitexnis') || cat.includes('erasitechnis')) return 'erasitexnis';
+    if (cat.includes('άποψη') || cat.includes('opinion') || cat.includes('apopsi')) return 'apopsi';
     return 'pao';
 }
 
@@ -341,7 +341,7 @@ module.exports = async (req, res) => {
                 } catch(e) {}
                 
                 return `
-                    <a href="${url}" target="_blank" rel="noopener noreferrer" 
+                    <a href="${url}" target="_blank" rel="nofollow noopener noreferrer" 
                        class="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-surface-container hover:bg-surface-container-high border border-outline-variant/30 transition-all text-sm font-medium">
                         <svg class="w-4 h-4 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"></path></svg>
                         <span>Διαβάστε σχετικό άρθρο στο <span style="color: ${color}" class="font-bold">${name}</span></span>

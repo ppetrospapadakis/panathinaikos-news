@@ -7,11 +7,11 @@ if (!fs.existsSync(publicDir)) {
     fs.mkdirSync(publicDir, { recursive: true });
 }
 
-// Copy all .html files (except login.html which is served via api/render-admin), opinion_admin.js, and static assets
+// Copy all .html files (except login.html which is served via api/render-admin, and index.html which is served via api/render-index), opinion_admin.js, and static assets
 const files = fs.readdirSync(__dirname);
 const buildTime = Date.now();
 for (const file of files) {
-    if (file.endsWith('.html') && file !== 'login.html') {
+    if (file.endsWith('.html') && file !== 'login.html' && file !== 'index.html') {
         let content = fs.readFileSync(path.join(__dirname, file), 'utf8');
         content = `<!-- VercelBuild: ${buildTime} -->\n` + content;
         fs.writeFileSync(path.join(publicDir, file), content, 'utf8');
@@ -29,6 +29,13 @@ if (fs.existsSync(publicLoginPath)) {
     console.log("Removed public/login.html to force dynamic API rendering for admin panel.");
 }
 
+// Ensure index.html is NOT present in public/ so Vercel rewrites / to /api/render-index dynamically
+const publicIndexPath = path.join(publicDir, 'index.html');
+if (fs.existsSync(publicIndexPath)) {
+    fs.unlinkSync(publicIndexPath);
+    console.log("Removed public/index.html to force dynamic API rendering for homepage.");
+}
+
 // Copy images/ folder to public/images/
 const imagesDir = path.join(__dirname, 'images');
 const publicImagesDir = path.join(publicDir, 'images');
@@ -44,4 +51,3 @@ if (fs.existsSync(imagesDir)) {
 }
 
 console.log("Build completed successfully!");
-// Redeploy trigger to inject Vercel environment variables - July 8, 2026

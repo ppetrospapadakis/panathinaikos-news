@@ -6,6 +6,8 @@ const supabaseUrl = "https://rctltbuiitdnqlxizlym.supabase.co".trim();
 const supabaseKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJjdGx0YnVpaXRkbnFseGl6bHltIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODMzNDc4MjMsImV4cCI6MjA5ODkyMzgyM30.DVTtDjeh1TM2HsmMhEsVVxtJ7CKBfy-2iHsWRX8oumI".trim();
 const supabase = createClient(supabaseUrl, supabaseKey);
 
+const DEFAULT_IMG = 'https://lh3.googleusercontent.com/aida-public/AB6AXuDMSNHvf5YF-W7L97CbaiKx5VJRD4gV0Hg4hF4QJSCrqJ8NRDKT2mlrcYM9-HeVPSFN1hVnIoxPXYMDPNA9MZrNmRakqPmQAux7v_bA3iFoShF9g6EU7kcRpDcXeidSSrY8OeI2ssBxitBmYyfDNjYXif_X0l2yHU-wLeYDUPFLq1a6yRhBP2W0ll-ZwL7GM0DTq3159q6_uDSqdy-hT99NVqtdu3pW82SXsf1d7ZLUfysmIvfYNJqOX2X9n5IZpEH51_snSOxd1CY';
+
 // Cache HTML template at module level — avoids synchronous disk I/O on every request
 let _indexTemplate = null;
 function getIndexTemplate() {
@@ -89,10 +91,10 @@ function slugify(text) {
 
 function getCategoryCleanName(category) {
     const cat = (category || '').toLowerCase();
-    if (cat.includes('ποδόσφαιρο') || cat.includes('football')) return 'podosfairo';
-    if (cat.includes('μπάσκετ') || cat.includes('basketball')) return 'basket';
-    if (cat.includes('ερασιτέχνης') || cat.includes('amateur')) return 'erasitexnis';
-    if (cat.includes('άποψη') || cat.includes('opinion')) return 'apopsi';
+    if (cat.includes('ποδόσφαιρο') || cat.includes('football') || cat === 'podosfairo') return 'podosfairo';
+    if (cat.includes('μπάσκετ') || cat.includes('basketball') || cat.includes('basket')) return 'basket';
+    if (cat.includes('ερασιτέχνης') || cat.includes('amateur') || cat.includes('erasitexnis') || cat.includes('erasitechnis')) return 'erasitexnis';
+    if (cat.includes('άποψη') || cat.includes('opinion') || cat.includes('apopsi')) return 'apopsi';
     return 'podosfairo';
 }
 
@@ -174,6 +176,60 @@ function escapeHtml(unsafe) {
          .replace(/'/g, "&#039;");
 }
 
+function proxyImageUrl(rawUrl) {
+    if (!rawUrl) return DEFAULT_IMG;
+    try {
+        let imageUrl = rawUrl;
+        if (imageUrl.startsWith('//')) imageUrl = 'https:' + imageUrl;
+        let u;
+        if (imageUrl.startsWith('/')) {
+            u = new URL(imageUrl, 'https://www.panathinaikosnews.gr');
+        } else {
+            u = new URL(imageUrl);
+        }
+        const filename = u.pathname.substring(u.pathname.lastIndexOf('/') + 1).toLowerCase();
+        const pathLower = u.pathname.toLowerCase();
+        const filenameBrandingIndicators = [
+            'logo', 'icon', 'avatar', 'branding', 'placeholder', 'fallback', 'watermark',
+            'og-image', 'og_image', 'site-logo', 'site_logo', 'default-image', 'default_image',
+            'noimage', 'no-image', 'blank', 'generic', 'share-image', 'share_image'
+        ];
+        const pathBrandingPaths = ['/logos/', '/logo/', '/brand/', '/branding/', '/default_images/', '/default-images/', '/assets/images/', '/site-assets/'];
+        const isInternalLogo = filenameBrandingIndicators.some(ind => filename.includes(ind)) || pathBrandingPaths.some(p => ('/' + pathLower + '/').includes(p));
+        const host = u.hostname.toLowerCase();
+        const bypassProxy = host === 'gazzetta.gr' || host.endsWith('.gazzetta.gr') || u.hostname.includes('wsrv.nl');
+
+        if (isInternalLogo) {
+            return DEFAULT_IMG;
+        } else if (!bypassProxy && !imageUrl.includes('logo.png') && !imageUrl.includes('favicon')) {
+            return `https://wsrv.nl/?url=${encodeURIComponent(u.href)}&w=1200&output=webp&q=82`;
+        } else {
+            return u.href;
+        }
+    } catch (_) {
+        return DEFAULT_IMG;
+    }
+}
+
+function renderStreamItem(art) {
+    const sSlug = slugify(art.title);
+    const sCat = getCategoryCleanName(art.category);
+    const sId = (art.id || '').substring(0, 8);
+    const sUrl = `/${sCat}/${sSlug}-${sId}`;
+    const sDate = formatExactDate(art.created_at);
+    const sImg = proxyImageUrl(art.image_url);
+    return `
+        <a class="relative group cursor-pointer flex gap-3 items-start p-4 rounded-xl hover:bg-surface-container/70 transition-all card-hover border border-outline-variant/20 bg-surface-container-low/40 text-left min-h-[110px]" href="${sUrl}">
+            <div class="relative w-[72px] h-[72px] rounded-lg overflow-hidden shrink-0 bg-surface-container border border-outline-variant/30">
+                <img referrerpolicy="no-referrer" loading="lazy" class="w-full h-full object-cover" src="${sImg}" alt="${escapeHtml(art.title)}" onerror="this.src='${DEFAULT_IMG}'"/>
+            </div>
+            <div class="flex flex-col flex-1 min-w-0">
+                <span class="text-[11px] font-label text-primary uppercase font-bold tracking-wider mb-1">${sDate}</span>
+                <h3 class="font-bold text-sm text-on-surface group-hover:text-primary transition-colors line-clamp-2 leading-snug">${escapeHtml(art.title)}</h3>
+            </div>
+        </a>`;
+}
+
 module.exports = async (req, res) => {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
@@ -209,7 +265,7 @@ module.exports = async (req, res) => {
 
         query = query.order('created_at', { ascending: false })
             .order('id', { ascending: false })
-            .limit(1);
+            .limit(8);
 
         const { data: articles, error } = await query;
         if (articles && articles.length > 0) {
@@ -224,37 +280,7 @@ module.exports = async (req, res) => {
             return res.status(200).send(html);
         }
 
-        const DEFAULT_IMG = 'https://lh3.googleusercontent.com/aida-public/AB6AXuDMSNHvf5YF-W7L97CbaiKx5VJRD4gV0Hg4hF4QJSCrqJ8NRDKT2mlrcYM9-HeVPSFN1hVnIoxPXYMDPNA9MZrNmRakqPmQAux7v_bA3iFoShF9g6EU7kcRpDcXeidSSrY8OeI2ssBxitBmYyfDNjYXif_X0l2yHU-wLeYDUPFLq1a6yRhBP2W0ll-ZwL7GM0DTq3159q6_uDSqdy-hT99NVqtdu3pW82SXsf1d7ZLUfysmIvfYNJqOX2X9n5IZpEH51_snSOxd1CY';
-        let imageUrl = article.image_url || DEFAULT_IMG;
-
-        try {
-            if (imageUrl.startsWith('//')) imageUrl = 'https:' + imageUrl;
-            let u;
-            if (imageUrl.startsWith('/')) {
-                u = new URL(imageUrl, 'https://www.panathinaikosnews.gr');
-            } else {
-                u = new URL(imageUrl);
-            }
-            const filename = u.pathname.substring(u.pathname.lastIndexOf('/') + 1).toLowerCase();
-            const pathLower = u.pathname.toLowerCase();
-            const filenameBrandingIndicators = [
-                'logo', 'icon', 'avatar', 'branding', 'placeholder', 'fallback', 'watermark',
-                'og-image', 'og_image', 'site-logo', 'site_logo', 'default-image', 'default_image',
-                'noimage', 'no-image', 'blank', 'generic', 'share-image', 'share_image'
-            ];
-            const pathBrandingPaths = ['/logos/', '/logo/', '/brand/', '/branding/', '/default_images/', '/default-images/', '/assets/images/', '/site-assets/'];
-            const isInternalLogo = filenameBrandingIndicators.some(ind => filename.includes(ind)) || pathBrandingPaths.some(p => ('/' + pathLower + '/').includes(p));
-            const host = u.hostname.toLowerCase();
-            const bypassProxy = host === 'gazzetta.gr' || host.endsWith('.gazzetta.gr') || u.hostname.includes('wsrv.nl');
-
-            if (isInternalLogo) {
-                imageUrl = DEFAULT_IMG;
-            } else if (!bypassProxy && !imageUrl.includes('logo.png') && !imageUrl.includes('favicon')) {
-                imageUrl = `https://wsrv.nl/?url=${encodeURIComponent(u.href)}&w=1200&output=webp&q=82`;
-            } else {
-                imageUrl = u.href;
-            }
-        } catch (e) {}
+        let imageUrl = proxyImageUrl(article.image_url);
 
         const slug = slugify(article.title);
         const catPath = getCategoryCleanName(article.category);
@@ -299,13 +325,13 @@ module.exports = async (req, res) => {
         const heroHtml = `
             <a class="relative group cursor-pointer bg-surface-container rounded-none md:rounded-xl border-y border-x-0 md:border-x border-outline-variant/20 flex flex-col overflow-hidden card-hover h-full" href="${url}" data-ssr="true" data-article="${escapeHtml(articleJson)}">
                 <div class="relative w-full shrink-0 overflow-hidden" style="padding-top: 56.25%;">
-                    <img referrerpolicy="no-referrer" fetchpriority="high" loading="eager" class="absolute inset-0 w-full h-full ${imageFit} transition-transform duration-700 group-hover:scale-105" src="${imageUrl}" alt="${article.title||''}" onerror="this.src='${DEFAULT_IMG}'"/>
+                    <img referrerpolicy="no-referrer" fetchpriority="high" loading="eager" class="absolute inset-0 w-full h-full ${imageFit} transition-transform duration-700 group-hover:scale-105" src="${imageUrl}" alt="${escapeHtml(article.title||'')}" onerror="this.src='${DEFAULT_IMG}'"/>
                     ${latestBadge}
                 </div>
                 <div class="p-6 flex flex-col flex-1">
                     <span class="font-label text-label text-primary uppercase tracking-widest mb-2 flex items-center gap-y-1 flex-wrap">${pubDate} ${ownBadge} ${officialBadge} <span id="comments-badge-${article.id}" class="ml-2 inline-flex items-center text-on-surface-variant/70 gap-0.5 text-[11px] font-bold"></span></span>
-                    <h2 class="font-h2 text-h2 group-hover:text-primary transition-colors leading-tight">${article.title||''}</h2>
-                    <p class="font-body text-body text-on-surface-variant mt-2 line-clamp-2">${article.summary||''}</p>
+                    <h2 class="font-h2 text-h2 group-hover:text-primary transition-colors leading-tight">${escapeHtml(article.title||'')}</h2>
+                    <p class="font-body text-body text-on-surface-variant mt-2 line-clamp-2">${escapeHtml(article.summary||'')}</p>
                     <div class="mt-auto overflow-hidden">
                         ${bulletsHtml}
                     </div>
@@ -314,34 +340,80 @@ module.exports = async (req, res) => {
         `;
 
         const preloadTag = `<link rel="preload" as="image" fetchpriority="high" href="${imageUrl}">`;
-
         html = html.replace('<!-- HERO_PRELOAD_INJECT -->', preloadTag);
 
-        const currentCategory = req.query.category || '';
-        const catCanonical = currentCategory ? `https://www.panathinaikosnews.gr/${getCategoryCleanName(currentCategory)}` : 'https://www.panathinaikosnews.gr/';
-        html = html.replace(/<link rel="canonical" href="[^"]*"\s*\/?>/, `<link rel="canonical" href="${catCanonical}"/>`);
+        // Category SEO Meta & Canonical Tags
+        const categoryMeta = {
+            podosfairo: {
+                title: 'Παναθηναϊκός Ποδόσφαιρο - Ειδήσεις & Νέα | PanathinaikosNews',
+                description: 'Όλα τα νέα και οι ειδήσεις για το ποδόσφαιρο του Παναθηναϊκού. Ρεπορτάζ, αναλύσεις αγώνων, μεταγραφές και δηλώσεις.'
+            },
+            basket: {
+                title: 'Παναθηναϊκός Μπάσκετ - Ειδήσεις & Νέα | PanathinaikosNews',
+                description: 'Όλα τα νέα για το μπάσκετ του Παναθηναϊκού (Panathinaikos BC AKTOR). EuroLeague, Basket League, ρεπορτάζ και αναλύσεις.'
+            },
+            erasitexnis: {
+                title: 'Παναθηναϊκός Ερασιτέχνης - Ειδήσεις & Νέα | PanathinaikosNews',
+                description: 'Όλα τα νέα για τα ερασιτεχνικά τμήματα του Παναθηναϊκού Α.Ο. Βόλεϊ, Πόλο, Στίβος και όλα τα πράσινα αθλήματα.'
+            },
+            apopsi: {
+                title: 'Παναθηναϊκός - Άρθρα & Απόψεις | PanathinaikosNews',
+                description: 'Άρθρα, αναλύσεις, σχόλια και απόψεις για την επικαιρότητα και τους αγώνες του Παναθηναϊκού.'
+            }
+        };
 
-        // Inject dynamic OG meta for homepage hero (important for Google Discover)
+        const currentCategory = req.query.category || '';
+        let catCanonical = 'https://www.panathinaikosnews.gr/';
+        let pageTitle = 'PanathinaikosNews - Όλα τα νέα του Παναθηναϊκού σε ένα μέρος';
+        let pageDesc = 'Όλα τα νέα του Παναθηναϊκού σε ένα μέρος. Ζωντανή ενημέρωση, αναλύσεις και ρεπορτάζ.';
+
+        if (currentCategory) {
+            const cleanCat = getCategoryCleanName(currentCategory);
+            catCanonical = `https://www.panathinaikosnews.gr/${cleanCat}`;
+            const meta = categoryMeta[cleanCat];
+            if (meta) {
+                pageTitle = meta.title;
+                pageDesc = meta.description;
+                html = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${pageTitle}</title>`);
+                html = html.replace(/<meta name="description" content="[^"]*"/i, `<meta name="description" content="${pageDesc}"`);
+            }
+        }
+        html = html.replace(/<link rel="canonical" href="[^"]*"\s*\/?>/i, `<link rel="canonical" href="${catCanonical}"/>`);
+
+        // Inject dynamic OG meta for homepage hero (important for Google Discover & social sharing)
         const ogMeta = `
     <!-- Dynamic Hero OG Meta (SSR) -->
-    <meta property="og:title" content="${escapeHtml(article.title)}"/>
-    <meta property="og:description" content="${escapeHtml(article.summary || article.title)}"/>
+    <meta property="og:title" content="${escapeHtml(pageTitle)}"/>
+    <meta property="og:description" content="${escapeHtml(pageDesc)}"/>
     <meta property="og:image" content="${imageUrl}"/>
     <meta property="og:image:width" content="1200"/>
     <meta property="og:image:height" content="628"/>
     <meta property="og:url" content="${catCanonical}"/>
     <meta property="og:type" content="website"/>
     <meta name="twitter:card" content="summary_large_image"/>
+    <meta name="twitter:title" content="${escapeHtml(pageTitle)}"/>
+    <meta name="twitter:description" content="${escapeHtml(pageDesc)}"/>
     <meta name="twitter:image" content="${imageUrl}"/>
     <meta name="robots" content="index, follow, max-image-preview:large"/>`;
         html = html.replace('<!-- {{SSR_OG_META}} -->', ogMeta);
         
+        // Inject SSR Hero
         const heroRegex = /(<!-- HERO_START -->)([\s\S]*?)(<!-- HERO_END -->)/i;
         if (heroRegex.test(html)) {
             html = html.replace(heroRegex, `$1\n${heroHtml}\n$3`);
         } else {
             const fallbackRegex = /(<div[^>]*id="hero-container"[^>]*>)([\s\S]*?)(<\/div>)/i;
             html = html.replace(fallbackRegex, `$1\n${heroHtml}\n$3`);
+        }
+
+        // Step 2: Inject Server-Side Rendered Stream Cards for Crawlers & Instant Content
+        if (articles && articles.length > 1) {
+            const streamArticles = articles.slice(1);
+            const streamCardsHtml = streamArticles.map(renderStreamItem).join('\n');
+            const streamContainerRegex = /(<div id="stream-container"[^>]*>)([\s\S]*?)(<\/div>)/i;
+            if (streamContainerRegex.test(html)) {
+                html = html.replace(streamContainerRegex, `$1\n${streamCardsHtml}\n$3`);
+            }
         }
         
         return res.status(200).send(html);
