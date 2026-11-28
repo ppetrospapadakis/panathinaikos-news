@@ -238,15 +238,42 @@ async function loadAdminComments() {
             .limit(200);
         if (cErr) throw cErr;
 
-        // Fetch article titles for those IDs
+        // Fetch article titles — handle both full UUIDs and legacy 8-char short IDs
         const articleIds = [...new Set((comments || []).map(c => c.article_id).filter(Boolean))];
         let articlesMap = {};
         if (articleIds.length > 0) {
-            const { data: arts } = await db
-                .from('articles')
-                .select('id, title, category')
-                .in('id', articleIds);
-            (arts || []).forEach(a => { articlesMap[a.id] = a; });
+            const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+            const fullUuids = articleIds.filter(id => uuidRegex.test(id));
+            const shortHexes = articleIds.filter(id => !uuidRegex.test(id) && id.length >= 8 && /^[0-9a-f]{8}/i.test(id)).map(id => id.substring(0, 8));
+
+            // Lookup full UUIDs in one query
+            if (fullUuids.length > 0) {
+                const { data: arts } = await db
+                    .from('articles')
+                    .select('id, title, category')
+                    .in('id', fullUuids);
+                (arts || []).forEach(a => {
+                    articlesMap[a.id] = a;
+                    articlesMap[a.id.substring(0, 8)] = a;
+                });
+            }
+
+            // Lookup short hex IDs individually using range query (uuid column)
+            if (shortHexes.length > 0) {
+                const uniqueShort = [...new Set(shortHexes)];
+                await Promise.all(uniqueShort.map(async (shortHex) => {
+                    const { data: arts } = await db
+                        .from('articles')
+                        .select('id, title, category')
+                        .gte('id', `${shortHex}-0000-0000-0000-000000000000`)
+                        .lte('id', `${shortHex}-ffff-ffff-ffff-ffffffffffff`)
+                        .limit(1);
+                    if (arts && arts[0]) {
+                        articlesMap[shortHex] = arts[0];
+                        articlesMap[arts[0].id] = arts[0];
+                    }
+                }));
+            }
         }
 
         _adminCommentsCache = (comments || []).map(c => ({ ...c, _article: articlesMap[c.article_id] || null }));

@@ -219,7 +219,7 @@ function renderStreamItem(art) {
     const sDate = formatExactDate(art.created_at);
     const sImg = proxyImageUrl(art.image_url);
     return `
-        <a class="relative group cursor-pointer flex gap-3 items-start p-4 rounded-xl hover:bg-surface-container/70 transition-all card-hover border border-outline-variant/20 bg-surface-container-low/40 text-left min-h-[110px]" href="${sUrl}">
+        <a class="relative group cursor-pointer flex gap-3 items-start p-4 rounded-xl hover:bg-surface-container/70 transition-all card-hover border border-outline-variant/20 bg-surface-container-low/40 text-left min-h-[110px]" href="${sUrl}" data-ssr="true">
             <div class="relative w-[72px] h-[72px] rounded-lg overflow-hidden shrink-0 bg-surface-container border border-outline-variant/30">
                 <img referrerpolicy="no-referrer" loading="lazy" class="w-full h-full object-cover" src="${sImg}" alt="${escapeHtml(art.title)}" onerror="this.src='${DEFAULT_IMG}'"/>
             </div>
@@ -410,9 +410,9 @@ module.exports = async (req, res) => {
         if (articles && articles.length > 1) {
             const streamArticles = articles.slice(1);
             const streamCardsHtml = streamArticles.map(renderStreamItem).join('\n');
-            const streamContainerRegex = /(<div id="stream-container"[^>]*>)([\s\S]*?)(<\/div>)/i;
-            if (streamContainerRegex.test(html)) {
-                html = html.replace(streamContainerRegex, `$1\n${streamCardsHtml}\n$3`);
+            const streamRegex = /(<!-- STREAM_START -->)([\s\S]*?)(<!-- STREAM_END -->)/i;
+            if (streamRegex.test(html)) {
+                html = html.replace(streamRegex, `$1\n${streamCardsHtml}\n$3`);
             }
         }
         
