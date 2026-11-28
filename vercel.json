@@ -69,6 +69,11 @@
       "source": "/metagrafes.html",
       "destination": "/podosfairo",
       "permanent": true
+    },
+    {
+      "source": "/:path+/",
+      "destination": "/:path+",
+      "permanent": true
     }
   ],
   "rewrites": [
