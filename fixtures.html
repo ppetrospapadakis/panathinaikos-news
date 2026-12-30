@@ -429,17 +429,17 @@
             const sport = (m.sport_name || '').toLowerCase();
             const comp = (m.competition || '').toLowerCase();
 
-            if (cat === 'football' || cat.includes('ποδοσφ') || sport.includes('ποδοσφ') || comp.includes('superleague') || comp.includes('super league') || comp.includes('conference') || comp.includes('champions')) {
-                return `<span class="bw-emoji text-[9px] sm:text-[10px] leading-none shrink-0" title="Ποδόσφαιρο">⚽</span>`;
-            }
-            if (cat === 'basketball' || cat.includes('μπασκετ') || cat.includes('basket') || sport.includes('μπασκετ') || comp.includes('euroleague') || comp.includes('basketleague') || comp.includes('basket league')) {
-                return `<span class="text-[9px] sm:text-[10px] leading-none shrink-0" title="Μπάσκετ">🏀</span>`;
-            }
             if (sport.includes('βολεϊ') || sport.includes('βολει') || comp.includes('volley')) {
                 return `<span class="text-[9px] sm:text-[10px] leading-none shrink-0" title="Βόλεϊ">🏐</span>`;
             }
             if (sport.includes('πολο') || comp.includes('polo')) {
                 return `<span class="text-[9px] sm:text-[10px] leading-none shrink-0" title="Πόλο">🤽</span>`;
+            }
+            if (cat === 'football' || cat.includes('ποδοσφ') || sport.includes('ποδοσφ') || comp.includes('superleague') || comp.includes('super league') || comp.includes('conference') || comp.includes('champions')) {
+                return `<span class="bw-emoji text-[9px] sm:text-[10px] leading-none shrink-0" title="Ποδόσφαιρο">⚽</span>`;
+            }
+            if (cat === 'basketball' || cat.includes('μπασκετ') || cat.includes('basket') || sport.includes('μπασκετ') || comp.includes('euroleague') || comp.includes('basketleague') || comp.includes('basket league')) {
+                return `<span class="text-[9px] sm:text-[10px] leading-none shrink-0" title="Μπάσκετ">🏀</span>`;
             }
             return `<span class="text-[9px] sm:text-[10px] leading-none shrink-0" title="Ερασιτέχνης">🤾</span>`;
         }

@@ -170,7 +170,29 @@ const OPPONENT_ALIASES = {
     'βικοσ': ['βικοσ', 'βικο'],
     'βολοσ': ['βολοσ', 'βολου', 'βολο '],
     'νικη': ['νικη βολου'],
+    // Men's Volleyball
+    'φλοισβοσ': ['φλοισβ'],
+    'μιλων': ['μιλων'],
+    'πανιωνιοσ': ['πανιων'],
+    'φοινικασ': ['φοινικ', 'συρου'],
+    'ρεθυμνο': ['ρεθυμν'],
+    'γαλατασαραι': ['γαλατα'],
+    'berlin': ['μπερλιν', 'βερλιν', 'berlin'],
+    'recycling': ['μπερλιν', 'βερλιν', 'berlin'],
+    'volleys': ['μπερλιν', 'βερλιν', 'berlin'],
+    'ach': ['λιουμπλιαν', 'ljubljana'],
+    'ljubljana': ['λιουμπλιαν', 'ljubljana'],
 };
+
+function isMensVolleyball(fixture) {
+    return fixture.category === 'amateur' && stripAccents(fixture.sport_name || '').includes('βολει ανδρων');
+}
+
+function isSupportedFixture(fixture) {
+    return fixture.category === 'football' || fixture.category === 'basketball' || isMensVolleyball(fixture);
+}
+
+const VOLLEY_MEN_EXCLUDE_RE = /γυναικ|κορασιδ|νεανιδ|ακαδημ|futsal|waterpolo|πολο|χάντμπολ|χαντμπολ|handball|μπασκετ|αεκ/;
 
 function getOpponentTerms(fixture) {
     const oppRaw = isPAO(fixture.home_team_name) ? fixture.away_team_name : fixture.home_team_name;
@@ -211,25 +233,32 @@ const RECAP_POSITIVE = [
     'νικη', 'ηττα', 'ισοπαλ', 'επικρατ', 'θριλερ', 'λυγισ', 'αλωσ', 'διπλο',
     'καθαρισ', 'εκαμψε', 'δραματικ', 'νικητησ', 'νικητη', 'αποτελεσμα', 'ισοπεδ',
     'προκρισ', 'καρδια', 'υποταξ', 'εκανε το', 'μεγαλη εμφανισ',
+    'θριαμβ', 'κατεκτησ', 'κουπα', 'κυριαρχ',
 ];
 
 const RECAP_NEGATIVE = [
     'δηλωσ', 'δοκιμαζ', 'αποστολ', 'μεταγραφ', 'στροφη', 'ενοψει', 'εν οψει',
     'επομεν', 'μασκοτ', 'τιμητικ', 'συγκινητικ', 'πριν το', 'τραυματ', 'προπονησ',
     'εισιτηρ', 'προπωλησ', 'διαιτητ', 'βαθμολογικη θεσ', 'προβαδισμα', 'εξελιξ',
+    'συγχαρητηρ', 'πακετ',
 ];
 
-function scoreRangeValid(category, a, b) {
-    if (category === 'football') {
+function scoreRangeValid(fixture, a, b) {
+    if (fixture.category === 'football') {
         return a >= 0 && a <= 15 && b >= 0 && b <= 15;
     }
-    if (category === 'basketball') {
+    if (fixture.category === 'basketball') {
         return a >= 40 && a <= 160 && b >= 40 && b <= 160;
+    }
+    if (isMensVolleyball(fixture)) {
+        const hi = Math.max(a, b);
+        const lo = Math.min(a, b);
+        return hi === 3 && lo >= 0 && lo <= 2;
     }
     return false;
 }
 
-function extractValidScoresFromText(text, category) {
+function extractValidScoresFromText(text, fixture) {
     const found = [];
     if (!text) return found;
     // Only hyphen / en-dash (never colon, so times like 19:20 are ignored)
@@ -238,7 +267,7 @@ function extractValidScoresFromText(text, category) {
     while ((m = re.exec(text)) !== null) {
         const a = parseInt(m[2], 10);
         const b = parseInt(m[3], 10);
-        if (scoreRangeValid(category, a, b)) {
+        if (scoreRangeValid(fixture, a, b)) {
             found.push({ a, b });
         }
     }
@@ -250,13 +279,18 @@ function extractArticleText(article) {
     return [article.title || '', article.summary || '', bullets, article.content || ''].join(' ');
 }
 
-function scoreArticleCandidate(article, oppTerms, category) {
+function scoreArticleCandidate(article, oppTerms, fixture) {
     const titleNorm = stripAccents(article.title || '');
     const metaNorm = stripAccents([article.summary || '', ...(article.bullets || [])].join(' '));
     const oppInTitle = mentionsOpponent(titleNorm, oppTerms);
     const oppInMeta = oppInTitle || mentionsOpponent(metaNorm, oppTerms);
 
     if (!oppInMeta) return { score: -999, validScores: [], oppInTitle: false, isPreview: true };
+
+    // Exclude other amateur sections (women's volley, academies, waterpolo, futsal, etc.)
+    if (isMensVolleyball(fixture) && VOLLEY_MEN_EXCLUDE_RE.test(titleNorm)) {
+        return { score: -999, validScores: [], oppInTitle: false, isPreview: true };
+    }
 
     let score = oppInTitle ? 10 : 3;
     let posHits = 0;
@@ -276,7 +310,7 @@ function scoreArticleCandidate(article, oppTerms, category) {
     }
 
     const fullText = extractArticleText(article);
-    const validScores = extractValidScoresFromText(fullText, category);
+    const validScores = extractValidScoresFromText(fullText, fixture);
     if (validScores.length > 0) score += 5;
 
     // Treat as preview/unrelated for score voting if it has negative keywords and no recap signal
@@ -292,7 +326,7 @@ function scoreArticleCandidate(article, oppTerms, category) {
 function detectPaoOutcomeFromArticle(titleNorm, metaNorm) {
     // Check title first (much cleaner signal than full summary)
     const titleLoss = /(^|[^α-ω])ηττα|ηττηθηκ|λυγισ/.test(titleNorm);
-    const titleWin = /(^|[^α-ω])νικη($|[^α-ω])|νικητη|επικρατ|αλωσ|διπλο|καθαρισ|εκαμψε/.test(titleNorm);
+    const titleWin = /(^|[^α-ω])νικη($|[^α-ω])|νικητη|επικρατ|αλωσ|διπλο|καθαρισ|εκαμψε|θριαμβ|κατεκτησ|κουπα|κυριαρχ/.test(titleNorm);
     const titleDraw = /ισοπαλ/.test(titleNorm);
 
     if (titleDraw && !titleWin && !titleLoss) return 'draw';
@@ -300,9 +334,9 @@ function detectPaoOutcomeFromArticle(titleNorm, metaNorm) {
     if (titleWin && !titleLoss) return 'win';
 
     // Fall back to summary/bullets first sentence
-    const head = metaNorm.slice(0, 180);
+    const head = metaNorm.slice(0, 220);
     const headLoss = /ηττηθηκ|ηττα του παναθηναικου|ηττα για τον παναθηναικο|λυγισε ο παναθηναικοσ/.test(head);
-    const headWin = /νικησε ο παναθηναικοσ|επικρατησε ο παναθηναικοσ|νικη του παναθηναικου|νικη για τον παναθηναϊκο|νικη για τον παναθηναικο/.test(head);
+    const headWin = /νικησε ο παναθηναικοσ|επικρατησε ο παναθηναικοσ|επικρατησε του|νικη του παναθηναικου|νικη για τον παναθηναικο|κατεκτησε|θριαμβευσε/.test(head);
     const headDraw = /ισοπαλ/.test(head);
     if (headDraw && !headWin && !headLoss) return 'draw';
     if (headLoss && !headWin) return 'loss';
@@ -310,9 +344,19 @@ function detectPaoOutcomeFromArticle(titleNorm, metaNorm) {
     return null;
 }
 
+function getExpectedArticleCategory(fixture) {
+    if (fixture.category === 'football') return 'ποδοσφαιρ';
+    if (fixture.category === 'basketball') return 'μπασκετ';
+    if (isMensVolleyball(fixture)) return 'ερασιτεχν';
+    return null;
+}
+
 function resolveFixtureFromArticles(fixture, articles) {
     const oppTerms = getOpponentTerms(fixture);
-    const expectedCategory = fixture.category === 'football' ? 'ποδοσφαιρ' : 'μπασκετ';
+    const expectedCategory = getExpectedArticleCategory(fixture);
+    if (!expectedCategory) {
+        return { matched: false, reason: 'unsupported fixture sport' };
+    }
 
     const ranked = articles
         .filter(a => {
@@ -320,7 +364,7 @@ function resolveFixtureFromArticles(fixture, articles) {
             return c.includes(expectedCategory);
         })
         .map(a => {
-            const evalRes = scoreArticleCandidate(a, oppTerms, fixture.category);
+            const evalRes = scoreArticleCandidate(a, oppTerms, fixture);
             return { article: a, ...evalRes };
         })
         .filter(x => x.score > -100)
@@ -426,17 +470,18 @@ async function updateFinishedFixturesFromArticles(db, options = {}) {
     const minKickoff = new Date(nowMs - MAX_AFTER_START_MS).toISOString();
     const maxKickoff = new Date(nowMs - MIN_AFTER_START_MS).toISOString();
 
-    const { data: pending, error: fixErr } = await db
+    const { data: rawPending, error: fixErr } = await db
         .from('fixtures')
         .select('*')
-        .in('category', ['football', 'basketball'])
+        .in('category', ['football', 'basketball', 'amateur'])
         .gte('match_date', minKickoff)
         .lte('match_date', maxKickoff)
         .or('home_score.is.null,away_score.is.null,article_url.is.null')
         .order('match_date', { ascending: true });
 
     if (fixErr) throw fixErr;
-    if (!pending || pending.length === 0) {
+    const pending = (rawPending || []).filter(isSupportedFixture);
+    if (pending.length === 0) {
         return { checked: 0, updated: 0 };
     }
 
@@ -523,7 +568,8 @@ async function updateFinishedFixturesFromArticles(db, options = {}) {
 
 async function hydrateMatchingArticleContent(db, fixture, lightArticles) {
     const oppTerms = getOpponentTerms(fixture);
-    const expectedCategory = fixture.category === 'football' ? 'ποδοσφαιρ' : 'μπασκετ';
+    const expectedCategory = getExpectedArticleCategory(fixture);
+    if (!expectedCategory) return lightArticles;
     const matchedIds = lightArticles
         .filter(a => stripAccents(a.category || '').includes(expectedCategory))
         .filter(a => {
@@ -543,15 +589,22 @@ async function hydrateMatchingArticleContent(db, fixture, lightArticles) {
     return lightArticles.map(a => contentMap.has(a.id) ? { ...a, content: contentMap.get(a.id) } : a);
 }
 
-async function runBacktest(db, limit = 10) {
-    const { data: played, error } = await db
+async function runBacktest(db, limit = 10, onlyVolley = false) {
+    let query = db
         .from('fixtures')
         .select('*')
-        .in('category', ['football', 'basketball'])
         .not('home_score', 'is', null)
         .not('away_score', 'is', null)
         .order('match_date', { ascending: false })
         .limit(limit);
+
+    if (onlyVolley) {
+        query = query.eq('category', 'amateur').eq('sport_name', 'Βόλεϊ Ανδρών');
+    } else {
+        query = query.in('category', ['football', 'basketball']);
+    }
+
+    const { data: played, error } = await query;
     if (error) throw error;
 
     let exact = 0;
@@ -599,9 +652,11 @@ if (require.main === module) {
         process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_KEY
     );
 
-    const task = args.has('--backtest')
-        ? runBacktest(db, 12)
-        : updateFinishedFixturesFromArticles(db, { dryRun: !args.has('--apply') });
+    const task = args.has('--backtest-volley')
+        ? runBacktest(db, 15, true)
+        : args.has('--backtest')
+            ? runBacktest(db, 12, false)
+            : updateFinishedFixturesFromArticles(db, { dryRun: !args.has('--apply') });
 
     task.then(() => process.exit(0)).catch(err => {
         console.error('[FIXTURES ERROR]', err.message || err);

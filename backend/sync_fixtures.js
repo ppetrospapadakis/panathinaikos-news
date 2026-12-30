@@ -30,10 +30,21 @@ const SOURCES = [
         sport_name: 'Μπάσκετ',
         url: 'https://www.flashscore.gr/team/panathinaikos/bqRyXX9C/fixtures/',
     },
+    {
+        category: 'amateur',
+        sport_name: 'Βόλεϊ Ανδρών',
+        url: 'https://www.flashscore.gr/team/panathinaikos/d0FeiWQ6/fixtures/',
+    },
 ];
 
 // Keep exact competition names as currently stored in the site's DB
 const COMPETITION_MAP = [
+    { match: (zl, zk) => zl.includes('/volleyball/greece/volley-league/') || zk.includes('Volley League'), name: 'Volley League' },
+    { match: (zl, zk) => zl.includes('/volleyball/europe/champions-league/') || (zl.includes('/volleyball/') && zk.includes('Τσάμπιονς Λιγκ')), name: 'Champions League' },
+    { match: (zl, zk) => zl.includes('/volleyball/greece/league-cup/') || zk.includes('Λιγκ Καπ'), name: 'League Cup' },
+    { match: (zl, zk) => zl.includes('/volleyball/greece/super-cup/'), name: 'Σούπερ Καπ' },
+    { match: (zl, zk) => zl.includes('/volleyball/greece/greek-cup/'), name: 'Κύπελο Ελλάδας' },
+    { match: (zl, zk) => zl.includes('/volleyball/europe/cev-cup/') || zk.includes('CEV'), name: 'CEV Cup' },
     { match: (zl, zk) => zl.includes('/football/greece/super-league/') || zk.includes('Super League'), name: 'Super League' },
     { match: (zl, zk) => zl.includes('/football/greece/greek-cup/') || zk.includes('Κύπελλο Ελλάδας'), name: 'Κύπελο Ελλάδας' },
     { match: (zl, zk) => zl.includes('/conference-league/') || zk.includes('Conference League'), name: 'Conference League' },
@@ -61,6 +72,11 @@ const TEAM_NAME_MAP = {
     'Κολοσσός': 'Κολοσσός Ρόδου',
     'Ζαλγκίρις': 'Ζάλγκιρις Κάουνας',
     'Βιλερμπάν': 'Βιλλερμπάν',
+    // Men's Volleyball
+    'ΑΟ Φλοίσβος Παλαιού Φαλήρου': 'Φλοίσβος',
+    'ΑΟΝΣ Μίλων': 'Μίλων',
+    'Βερολίνο': 'Berlin Recycling Volleys',
+    'Λιουμπλιάνα': 'ACH Ljubljana',
 };
 
 function mapCompetition(comp) {
@@ -192,6 +208,10 @@ function findMatchingDbRow(incoming, dbRows, maxDaysDiff = 4) {
 
     for (const row of dbRows) {
         if (row.category !== incoming.category) continue;
+        // For amateur sports, also require matching sport_name so Men's Volleyball never collides with other sections
+        if (incoming.category === 'amateur' && row.sport_name && incoming.sport_name && row.sport_name !== incoming.sport_name) {
+            continue;
+        }
         const dbA = teamKey(row.home_team_name);
         const dbB = teamKey(row.away_team_name);
         const samePair = (inA === dbA && inB === dbB) || (inA === dbB && inB === dbA);
