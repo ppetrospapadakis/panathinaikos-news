@@ -405,7 +405,8 @@ function resolveFixtureFromArticles(fixture, articles) {
         ranked.find(x => !x.isPreview) ||
         null;
 
-    if (!bestVote || bestVote.count < 2) {
+    const minVotes = isMensVolleyball(fixture) && sortedVotes.length === 1 ? 1 : 2;
+    if (!bestVote || bestVote.count < minVotes) {
         return {
             matched: false,
             reason: `insufficient score consensus (top votes: ${bestVote ? `${bestVote.lo}-${bestVote.hi} x${bestVote.count}` : 'none'}, candidates: ${ranked.length})`,
@@ -490,7 +491,8 @@ async function updateFinishedFixturesFromArticles(db, options = {}) {
 
     for (const fixture of pending) {
         const startMs = new Date(fixture.match_date).getTime();
-        const winStart = new Date(startMs + ARTICLE_SEARCH_START_MS).toISOString();
+        const searchStartOffset = isMensVolleyball(fixture) ? 15 * 60 * 1000 : ARTICLE_SEARCH_START_MS;
+        const winStart = new Date(startMs + searchStartOffset).toISOString();
         const winEnd = new Date(startMs + ARTICLE_SEARCH_END_MS).toISOString();
 
         const { data: lightArticles, error: artErr } = await db
@@ -612,7 +614,8 @@ async function runBacktest(db, limit = 10, onlyVolley = false) {
     for (const f of played) {
         total++;
         const startMs = new Date(f.match_date).getTime();
-        const winStart = new Date(startMs + ARTICLE_SEARCH_START_MS).toISOString();
+        const searchStartOffset = isMensVolleyball(f) ? 15 * 60 * 1000 : ARTICLE_SEARCH_START_MS;
+        const winStart = new Date(startMs + searchStartOffset).toISOString();
         const winEnd = new Date(startMs + ARTICLE_SEARCH_END_MS).toISOString();
 
         const { data: lightArticles } = await db
