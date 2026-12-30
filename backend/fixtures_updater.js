@@ -228,6 +228,102 @@ function mentionsOpponent(textNorm, terms) {
     return false;
 }
 
+// ─── Feed visibility deduplication (mirrors api/articles.js) ────────────────
+const FEED_DEDUP_STOPWORDS = new Set([
+    'ο', 'η', 'το', 'οι', 'αι', 'τα', 'του', 'της', 'των', 'τον', 'την', 'τους', 'τις', 'τισ',
+    'ένα', 'ένας', 'μία', 'μια', 'έναν', 'στην', 'στον', 'στους', 'στις', 'στη', 'στο', 'προς',
+    'μετά', 'από', 'για', 'και', 'που', 'πως', 'πώς', 'πού', 'ότι', 'με', 'σε', 'κατά', 'διά',
+    'παναθηναϊκός', 'παναθηναϊκό', 'παναθηναϊκού', 'παναθηναϊκά', 'τριφύλλι', 'πράσινοι', 'πράσινα',
+    'δείτε', 'βίντεο', 'video', 'φωτογραφίες', 'pics', 'live', 'line', 'vids',
+]);
+
+function getNGrams(str, n = 3) {
+    const clean = (str || '').toLowerCase().replace(/[^\w\s\u0370-\u03FF\u1F00-\u1FFF]/g, '');
+    const ngrams = [];
+    for (let i = 0; i <= clean.length - n; i++) {
+        ngrams.push(clean.substring(i, i + n));
+    }
+    return ngrams;
+}
+
+function areTitlesSimilarForFeed(titleA, titleB) {
+    if (!titleA || !titleB) return false;
+    const cleanA = titleA.toLowerCase().replace(/[^\w\s\u0370-\u03FF\u1F00-\u1FFF]/g, '');
+    const cleanB = titleB.toLowerCase().replace(/[^\w\s\u0370-\u03FF\u1F00-\u1FFF]/g, '');
+
+    const nGramsA = getNGrams(cleanA, 3);
+    const nGramsB = getNGrams(cleanB, 3);
+    if (nGramsA.length === 0 || nGramsB.length === 0) return false;
+
+    const freqA = {};
+    const freqB = {};
+    const allGrams = new Set();
+    for (const g of nGramsA) { freqA[g] = (freqA[g] || 0) + 1; allGrams.add(g); }
+    for (const g of nGramsB) { freqB[g] = (freqB[g] || 0) + 1; allGrams.add(g); }
+
+    let dotProduct = 0;
+    let magA = 0;
+    let magB = 0;
+    for (const g of allGrams) {
+        const valA = freqA[g] || 0;
+        const valB = freqB[g] || 0;
+        dotProduct += valA * valB;
+        magA += valA * valA;
+        magB += valB * valB;
+    }
+    const cosineSimilarity = dotProduct / (Math.sqrt(magA) * Math.sqrt(magB));
+
+    const wordsA = new Set(cleanA.split(/\s+/).filter(w => w.length > 2 && !FEED_DEDUP_STOPWORDS.has(w)));
+    const wordsB = new Set(cleanB.split(/\s+/).filter(w => w.length > 2 && !FEED_DEDUP_STOPWORDS.has(w)));
+    let overlapping = 0;
+    let mainEntityMatch = false;
+    for (const w of wordsA) {
+        if (wordsB.has(w)) {
+            overlapping++;
+            if (w.length >= 5) mainEntityMatch = true;
+        }
+    }
+    const minWords = Math.min(wordsA.size, wordsB.size);
+    const wordOverlapRatio = minWords > 0 ? (overlapping / minWords) : 0;
+
+    return cosineSimilarity > 0.50 ||
+        (cosineSimilarity > 0.35 && overlapping >= 2) ||
+        (wordOverlapRatio >= 0.50 && overlapping >= 2) ||
+        (mainEntityMatch && overlapping >= 1 && (cosineSimilarity > 0.20 || wordOverlapRatio >= 0.20));
+}
+
+function getVisibleArticleIds(articles) {
+    // api/articles.js orders newest-first and hides older similar articles in the same category
+    const sortedDesc = [...articles].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+    const kept = [];
+    const visibleIds = new Set();
+
+    for (const cur of sortedDesc) {
+        const isOwn = (cur.source_url || '').toLowerCase().includes('manual') ||
+            (cur.source_url || '').toLowerCase().includes('opinion://manual');
+        let isDup = false;
+        if (!isOwn) {
+            const curCat = (cur.category || '').toLowerCase();
+            for (const ex of kept) {
+                if (curCat !== (ex.category || '').toLowerCase()) continue;
+                const diffMins = Math.abs(new Date(cur.created_at) - new Date(ex.created_at)) / 60000;
+                const isAmateur = (cur.category && cur.category.includes('Ερασιτέχνης')) ||
+                    (ex.category && ex.category.includes('Ερασιτέχνης'));
+                const maxWindow = isAmateur ? 600 : 180;
+                if (diffMins <= maxWindow && areTitlesSimilarForFeed(cur.title, ex.title)) {
+                    isDup = true;
+                    break;
+                }
+            }
+        }
+        if (!isDup) {
+            kept.push(cur);
+            visibleIds.add(cur.id);
+        }
+    }
+    return visibleIds;
+}
+
 // ─── Score extraction & ranking ──────────────────────────────────────────────
 const RECAP_POSITIVE = [
     'νικη', 'ηττα', 'ισοπαλ', 'επικρατ', 'θριλερ', 'λυγισ', 'αλωσ', 'διπλο',
@@ -399,10 +495,20 @@ function resolveFixtureFromArticles(fixture, articles) {
     const bestVote = sortedVotes[0];
     const secondVote = sortedVotes[1];
 
-    // Pick best article URL (prefer an article that agrees with the winning score & has recap keywords)
+    // Pick best article URL:
+    // 1) Prefer articles actually visible in api/articles.js (not hidden by feed title dedup)
+    // 2) Then higher score, then newest created_at
+    const visibleIds = getVisibleArticleIds(articles);
+    const pickBestForUrl = (items) => [...items].sort((a, b) => {
+        const visDiff = (visibleIds.has(b.article.id) ? 1 : 0) - (visibleIds.has(a.article.id) ? 1 : 0);
+        if (visDiff !== 0) return visDiff;
+        if (b.score !== a.score) return b.score - a.score;
+        return new Date(b.article.created_at) - new Date(a.article.created_at);
+    })[0];
+
     const bestArticleItem =
-        (bestVote && bestVote.items.sort((a, b) => b.score - a.score)[0]) ||
-        ranked.find(x => !x.isPreview) ||
+        (bestVote && pickBestForUrl(bestVote.items)) ||
+        pickBestForUrl(ranked.filter(x => !x.isPreview)) ||
         null;
 
     const minVotes = isMensVolleyball(fixture) && sortedVotes.length === 1 ? 1 : 2;
@@ -497,7 +603,7 @@ async function updateFinishedFixturesFromArticles(db, options = {}) {
 
         const { data: lightArticles, error: artErr } = await db
             .from('articles')
-            .select('id,title,summary,bullets,category,created_at')
+            .select('id,title,summary,bullets,category,source_url,created_at')
             .gte('created_at', winStart)
             .lte('created_at', winEnd)
             .order('created_at', { ascending: true })
@@ -620,7 +726,7 @@ async function runBacktest(db, limit = 10, onlyVolley = false) {
 
         const { data: lightArticles } = await db
             .from('articles')
-            .select('id,title,summary,bullets,category,created_at')
+            .select('id,title,summary,bullets,category,source_url,created_at')
             .gte('created_at', winStart)
             .lte('created_at', winEnd)
             .order('created_at', { ascending: true })
