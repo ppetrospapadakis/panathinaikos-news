@@ -344,8 +344,8 @@
                     <button onclick="selectFilter('basketball', '🏀 Μπάσκετ')" class="filter-option flex items-center gap-2.5 w-full px-3 py-2.5 rounded-xl font-label text-sm text-on-surface hover:bg-primary/10 hover:text-primary transition-all text-left cursor-pointer">
                         <span>🏀</span><span>Μπάσκετ</span>
                     </button>
-                    <button onclick="selectFilter('amateur', '🤾 Ερασιτέχνης')" class="filter-option flex items-center gap-2.5 w-full px-3 py-2.5 rounded-xl font-label text-sm text-on-surface hover:bg-primary/10 hover:text-primary transition-all text-left cursor-pointer">
-                        <span>🤾</span><span>Ερασιτέχνης</span>
+                    <button onclick="selectFilter('amateur', '🏐 Βόλεϊ')" class="filter-option flex items-center gap-2.5 w-full px-3 py-2.5 rounded-xl font-label text-sm text-on-surface hover:bg-primary/10 hover:text-primary transition-all text-left cursor-pointer">
+                        <span>🏐</span><span>Βόλεϊ</span>
                     </button>
                 </div>
             </div>
@@ -422,14 +422,20 @@
             </div>`;
         }
 
+        // Helper: Normalize Greek accents for reliable icon/badge matching
+        function normGr(str) {
+            return (str || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        }
+
         // Helper: Sport Icon Mapping matching Navigation / Menu Bar
         function getSportIconHtml(m) {
             if (!m) return '';
-            const cat = (m.category || '').toLowerCase();
-            const sport = (m.sport_name || '').toLowerCase();
-            const comp = (m.competition || '').toLowerCase();
+            const cat = normGr(m.category);
+            const sport = normGr(m.sport_name);
+            const comp = normGr(m.competition);
 
-            if (sport.includes('βολεϊ') || sport.includes('βολει') || comp.includes('volley')) {
+            // Always use the volleyball icon for all volleyball matches regardless of competition
+            if (sport.includes('βολει') || comp.includes('volley') || comp.includes('league cup') || (cat === 'amateur' && !sport.includes('μπασκετ') && !sport.includes('πολο'))) {
                 return `<span class="text-[9px] sm:text-[10px] leading-none shrink-0" title="Βόλεϊ">🏐</span>`;
             }
             if (sport.includes('πολο') || comp.includes('polo')) {
@@ -441,13 +447,16 @@
             if (cat === 'basketball' || cat.includes('μπασκετ') || cat.includes('basket') || sport.includes('μπασκετ') || comp.includes('euroleague') || comp.includes('basketleague') || comp.includes('basket league')) {
                 return `<span class="text-[9px] sm:text-[10px] leading-none shrink-0" title="Μπάσκετ">🏀</span>`;
             }
-            return `<span class="text-[9px] sm:text-[10px] leading-none shrink-0" title="Ερασιτέχνης">🤾</span>`;
+            return `<span class="text-[9px] sm:text-[10px] leading-none shrink-0" title="Βόλεϊ">🏐</span>`;
         }
 
         // Helper: Competition Logo / Badge Mapping
         function getCompetitionLogoHtml(comp, m) {
             if (!comp) return '';
-            const c = comp.toLowerCase().trim();
+            const c = normGr(comp).trim();
+            const cat = normGr(m && m.category);
+            const sport = normGr(m && m.sport_name);
+            const isVolley = sport.includes('βολει') || c.includes('volley') || c.includes('league cup') || (cat === 'amateur' && !sport.includes('μπασκετ') && !sport.includes('πολο'));
             const sportIcon = getSportIconHtml(m);
             const badgeClass = "inline-flex items-center gap-1 px-1 sm:px-2 py-0.5 rounded text-[8.5px] sm:text-[10px] font-bold uppercase tracking-normal sm:tracking-wider border";
 
@@ -460,8 +469,12 @@
             if (c.includes('basket') || c.includes('basketleague')) {
                 return `<span class="${badgeClass} bg-emerald-900/40 text-emerald-400 border-emerald-500/30">${sportIcon}<span>Basket League</span></span>`;
             }
-            if (c.includes('cup') || c.includes('κύπελλο') || c.includes('κύπελο') || c.includes('kypello')) {
-                return `<span class="${badgeClass} bg-purple-900/40 text-purple-400 border-purple-500/30">${sportIcon}<span>Κύπελλο</span></span>`;
+            if (c.includes('league cup')) {
+                return `<span class="${badgeClass} bg-cyan-900/40 text-cyan-400 border-cyan-500/30">${sportIcon}<span>League Cup</span></span>`;
+            }
+            if (c.includes('cup') || c.includes('κυπελλο') || c.includes('κυπελο') || c.includes('kypello')) {
+                const cupLabel = isVolley ? 'Κύπελλο Volley' : 'Κύπελλο';
+                return `<span class="${badgeClass} bg-purple-900/40 text-purple-400 border-purple-500/30">${sportIcon}<span>${cupLabel}</span></span>`;
             }
             if (c.includes('conference')) {
                 return `<span class="${badgeClass} bg-teal-900/40 text-teal-400 border-teal-500/30">${sportIcon}<span>Conference</span></span>`;
