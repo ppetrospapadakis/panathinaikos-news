@@ -6,7 +6,9 @@
   "scripts": {
     "build": "npx tailwindcss -i input.css -o public/style.css --minify && node build.js",
     "scrape": "node backend/scraper.js",
-    "scrape:dry": "node backend/scraper.js --dry-run"
+    "scrape:dry": "node backend/scraper.js --dry-run",
+    "fixtures:sync": "node backend/sync_fixtures.js",
+    "fixtures:sync:apply": "node backend/sync_fixtures.js --apply --results --current"
   },
   "keywords": [
     "panathinaikos",
