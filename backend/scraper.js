@@ -2354,7 +2354,7 @@ async function main() {
     }
 
     // Zero-token post-match fixtures update (runs only when a match just ended)
-    if (!DRY_RUN) {
+    if (!isDryRun && db) {
         try {
             const { updateFinishedFixturesFromArticles } = require('./fixtures_updater');
             await updateFinishedFixturesFromArticles(db, { dryRun: false });
