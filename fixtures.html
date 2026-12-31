@@ -650,8 +650,28 @@
         }
 
         window.expandOlderMatches = function() {
+            // Anchor scroll position on the match row right below the button so the viewport stays put
+            const btnContainer = document.getElementById('container-show-older');
+            const anchorEl = (btnContainer && btnContainer.nextElementSibling && btnContainer.nextElementSibling.id)
+                ? btnContainer.nextElementSibling
+                : document.querySelector('#fixtures-list > [id^="match-"]');
+            const anchorId = anchorEl ? anchorEl.id : null;
+            const prevTop = anchorEl ? anchorEl.getBoundingClientRect().top : null;
+
             showAllOlderMatches = true;
             renderFixturesUI();
+
+            if (anchorId && prevTop !== null) {
+                const newAnchorEl = document.getElementById(anchorId);
+                if (newAnchorEl) {
+                    const delta = newAnchorEl.getBoundingClientRect().top - prevTop;
+                    const html = document.documentElement;
+                    const prevBehavior = html.style.scrollBehavior;
+                    html.style.scrollBehavior = 'auto';
+                    window.scrollBy(0, delta);
+                    html.style.scrollBehavior = prevBehavior;
+                }
+            }
         };
 
         window.expandNewerMatches = function() {
